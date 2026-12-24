@@ -48,3 +48,5 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[SourceItem]
     grounded: bool
+    citations: list[int] = Field(default_factory=list)
+    invalid_citations: list[int] = Field(default_factory=list)

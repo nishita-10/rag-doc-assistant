@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 
+from app.answerer import Answerer, create_answerer_from_env
 from app.embed import Embedder, SentenceTransformerEmbedder, VectorStore
 from app.ingest import SUPPORTED_EXTENSIONS, ingest_file
 from app.schemas import (
@@ -29,9 +30,14 @@ def get_embedder(request: Request) -> Embedder:
     return request.app.state.embedder
 
 
+def get_answerer(request: Request) -> Answerer:
+    return request.app.state.answerer
+
+
 def create_app(
     store: VectorStore | None = None,
     embedder: Embedder | None = None,
+    answerer: Answerer | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
@@ -41,6 +47,8 @@ def create_app(
             fastapi_app.state.store = loaded_store
         if getattr(fastapi_app.state, "embedder", None) is None:
             fastapi_app.state.embedder = SentenceTransformerEmbedder()
+        if getattr(fastapi_app.state, "answerer", None) is None:
+            fastapi_app.state.answerer = create_answerer_from_env()
         yield
 
     fastapi_app = FastAPI(
@@ -54,6 +62,8 @@ def create_app(
         fastapi_app.state.store = store
     if embedder is not None:
         fastapi_app.state.embedder = embedder
+    if answerer is not None:
+        fastapi_app.state.answerer = answerer
 
     @fastapi_app.get("/health", response_model=HealthResponse)
     def health(store: VectorStore = Depends(get_store)) -> HealthResponse:
@@ -118,6 +128,7 @@ def create_app(
         req: AskRequest,
         store: VectorStore = Depends(get_store),
         embedder: Embedder = Depends(get_embedder),
+        answerer: Answerer = Depends(get_answerer),
     ) -> AskResponse:
         results = retrieve(
             req.question,
@@ -126,12 +137,10 @@ def create_app(
             k=req.k,
             min_score=req.min_score,
         )
-        if not results:
-            return AskResponse(
-                answer="I could not find this in the indexed documents.",
-                sources=[],
-                grounded=True,
-            )
+        try:
+            answer_result = answerer.answer(req.question, results)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
         sources = [
             SourceItem(
@@ -143,8 +152,13 @@ def create_app(
             )
             for r in results
         ]
-        answer = "\n\n".join(f"[{r.n}] {r.text}" for r in results)
-        return AskResponse(answer=answer, sources=sources, grounded=True)
+        return AskResponse(
+            answer=answer_result.answer,
+            sources=sources,
+            grounded=answer_result.grounded,
+            citations=answer_result.valid_citations,
+            invalid_citations=answer_result.invalid_citations,
+        )
 
     return fastapi_app
 

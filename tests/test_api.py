@@ -174,6 +174,8 @@ def test_ask_returns_numbered_sources_and_refuses_when_no_match(tmp_path: Path) 
         assert len(body["sources"]) == 2
         assert [s["n"] for s in body["sources"]] == [1, 2]
         assert {s["doc"] for s in body["sources"]} == {"api.py", "api_notes.txt"}
+        assert body["citations"] == [1, 2]
+        assert body["invalid_citations"] == []
         assert "[1]" in body["answer"]
         assert "[2]" in body["answer"]
 
@@ -190,6 +192,8 @@ def test_ask_returns_numbered_sources_and_refuses_when_no_match(tmp_path: Path) 
             "answer": "I could not find this in the indexed documents.",
             "sources": [],
             "grounded": True,
+            "citations": [],
+            "invalid_citations": [],
         }
 
 
@@ -208,3 +212,21 @@ def test_ask_rejects_invalid_requests_with_422(tmp_path: Path, payload: dict) ->
     with TestClient(test_app) as client:
         resp = client.post("/ask", json=payload)
         assert resp.status_code == 422
+
+
+def test_ask_returns_503_when_answerer_raises_runtime_error(tmp_path: Path) -> None:
+    class FailingAnswerer:
+        def answer(self, question: str, results: list):
+            raise RuntimeError("Ollama server is unreachable")
+
+    store = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
+    test_app = create_app(
+        store=store,
+        embedder=FakeEmbedder(),
+        answerer=FailingAnswerer(),
+    )
+
+    with TestClient(test_app) as client:
+        resp = client.post("/ask", json={"question": "How does FastAPI work?"})
+        assert resp.status_code == 503
+        assert "Ollama server is unreachable" in resp.json()["detail"]
