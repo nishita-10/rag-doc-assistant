@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -105,20 +106,26 @@ def test_min_score_filters_low_similarity_chunks() -> None:
     assert none_qualify == []
 
 
-def test_unnormalized_vectors_and_zero_vectors_handled_safely() -> None:
+def test_unnormalized_vectors_and_zero_vectors_handled_safely(tmp_path: Path) -> None:
     chunks = [
         Chunk(doc="scaled.md", locator="lines 1-1", index=0, text="scaled"),
         Chunk(doc="zero_doc.md", locator="lines 1-1", index=0, text="zero"),
     ]
-    store = _make_store(chunks, [[10.0, 20.0, 30.0], [0.0, 0.0, 0.0]])
-    original_store_vectors = store.vectors.copy()
-    raw_query = np.array([10.0, 20.0, 30.0], dtype=np.float32)
     embedder = FakeEmbedder(
         {
-            "scaled_query": raw_query.tolist(),
+            "scaled": [10.0, 20.0, 30.0],
+            "zero": [0.0, 0.0, 0.0],
+            "scaled_query": [10.0, 20.0, 30.0],
             "zero_query": [0.0, 0.0, 0.0],
         }
     )
+    store = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
+    store.upsert_document("scaled.md", [chunks[0]], embedder)
+    store.upsert_document("zero_doc.md", [chunks[1]], embedder)
+    normalized_snapshot = store.vectors.copy()
+
+    assert np.isclose(np.linalg.norm(store.vectors[0]), 1.0, atol=1e-5)
+    assert np.all(store.vectors[1] == 0.0)
 
     results = retrieve("scaled_query", store, embedder, k=5, min_score=0.0)
 
@@ -127,7 +134,7 @@ def test_unnormalized_vectors_and_zero_vectors_handled_safely() -> None:
     assert results[0].score == pytest.approx(1.0)
     assert results[1].score == 0.0
     assert not math.isnan(results[1].score)
-    assert np.array_equal(store.vectors, original_store_vectors)
+    assert np.array_equal(store.vectors, normalized_snapshot)
 
     zero_query_results = retrieve("zero_query", store, embedder, k=5, min_score=0.0)
     assert [r.doc for r in zero_query_results] == ["scaled.md", "zero_doc.md"]

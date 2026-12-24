@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 from fastapi.testclient import TestClient
 
+from app.answerer import StubAnswerer
 from app.embed import VectorStore
 from app.main import create_app
 
@@ -16,7 +17,11 @@ class FakeEmbedder:
 
 def test_health_reports_live_counts(tmp_path: Path) -> None:
     store = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
-    test_app = create_app(store=store, embedder=FakeEmbedder())
+    test_app = create_app(
+        store=store,
+        embedder=FakeEmbedder(),
+        answerer=StubAnswerer(),
+    )
 
     with TestClient(test_app) as client:
         response = client.get("/health")

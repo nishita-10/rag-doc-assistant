@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from app.answerer import StubAnswerer
 from app.embed import VectorStore
 from app.main import create_app
 
@@ -36,7 +37,11 @@ class FakeEmbedder:
 
 def _make_app(tmp_path: Path):
     store = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
-    return create_app(store=store, embedder=FakeEmbedder())
+    return create_app(
+        store=store,
+        embedder=FakeEmbedder(),
+        answerer=StubAnswerer(),
+    )
 
 
 def test_ingest_persists_and_upserts_without_duplicating(tmp_path: Path) -> None:
@@ -45,6 +50,7 @@ def test_ingest_persists_and_upserts_without_duplicating(tmp_path: Path) -> None
     test_app = create_app(
         store=VectorStore(chunks_path, vectors_path),
         embedder=FakeEmbedder(),
+        answerer=StubAnswerer(),
     )
 
     with TestClient(test_app) as client:

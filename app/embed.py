@@ -15,6 +15,20 @@ DEFAULT_MODEL_NAME = "all-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 
 
+def normalize_rows(matrix: np.ndarray) -> np.ndarray:
+    """Return a float32 copy with non-zero rows L2-normalized and zero rows kept at 0."""
+    arr = np.asarray(matrix, dtype=np.float32)
+    if arr.ndim != 2:
+        raise ValueError(f"Expected 2D vector matrix, got shape {arr.shape}")
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    return np.divide(
+        arr,
+        norms,
+        out=np.zeros_like(arr, dtype=np.float32),
+        where=norms > 0.0,
+    )
+
+
 class Embedder(Protocol):
     def encode(self, texts: list[str]) -> np.ndarray: ...
 
@@ -75,7 +89,7 @@ class VectorStore:
         vectors = np.load(self.vectors_path).astype(np.float32, copy=False)
         self._validate_alignment(chunks, vectors)
         self.chunks = chunks
-        self.vectors = vectors
+        self.vectors = normalize_rows(vectors)
 
     def save(self) -> None:
         self._validate_alignment(self.chunks, self.vectors)
@@ -111,15 +125,16 @@ class VectorStore:
 
         self.chunks = kept_chunks + new_chunks
         if kept_vectors is not None and new_vectors is not None:
-            self.vectors = np.vstack([kept_vectors, new_vectors]).astype(np.float32)
+            combined = np.vstack([kept_vectors, new_vectors]).astype(np.float32)
         elif kept_vectors is not None:
-            self.vectors = kept_vectors.astype(np.float32)
+            combined = kept_vectors.astype(np.float32)
         elif new_vectors is not None:
-            self.vectors = new_vectors.astype(np.float32)
+            combined = new_vectors.astype(np.float32)
         else:
             dim = self.vectors.shape[1] if self.vectors.ndim == 2 else EMBEDDING_DIM
-            self.vectors = np.empty((0, dim), dtype=np.float32)
+            combined = np.empty((0, dim), dtype=np.float32)
 
+        self.vectors = normalize_rows(combined)
         self.save()
         return len(new_chunks)
 
@@ -130,6 +145,9 @@ class VectorStore:
             vectors = np.asarray(
                 embedder.encode([c.text for c in chunks]), dtype=np.float32
             )
+            if vectors.ndim == 1:
+                vectors = vectors.reshape(1, -1)
+            vectors = normalize_rows(vectors)
         else:
             vectors = np.empty((0, EMBEDDING_DIM), dtype=np.float32)
         elapsed = time.perf_counter() - start

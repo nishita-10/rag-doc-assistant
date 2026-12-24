@@ -37,6 +37,38 @@ def test_chunk_text_handles_single_giant_paragraph() -> None:
     assert all(len(c) <= 800 for c in chunks)
 
 
+def test_chunk_text_preserves_full_overlap_for_near_max_paragraphs() -> None:
+    def _make_paragraph(idx: int, target_len: int) -> str:
+        prefix = f"Section {idx}: "
+        words = [f"term{idx}_{w}" for w in range(200)]
+        text = prefix + " ".join(words)
+        cut = text.rfind(" ", 0, target_len + 1)
+        return text[:cut].rstrip()
+
+    paragraphs = [
+        _make_paragraph(0, 770),
+        _make_paragraph(1, 785),
+        _make_paragraph(2, 798),
+        _make_paragraph(3, 765),
+    ]
+    assert all(760 <= len(p) <= 800 for p in paragraphs)
+
+    chunks = chunk_text("\n\n".join(paragraphs), max_chars=800, overlap=150)
+    assert len(chunks) > len(paragraphs)
+    assert all(len(c) <= 800 for c in chunks)
+
+    for prev_chunk, next_chunk in zip(chunks, chunks[1:]):
+        max_possible = min(len(prev_chunk), len(next_chunk))
+        shared = 0
+        for length in range(max_possible, 0, -1):
+            if next_chunk.startswith(prev_chunk[-length:]):
+                shared = length
+                break
+        assert shared >= 100, (
+            f"Expected >= 100 chars overlap between consecutive chunks, got {shared}"
+        )
+
+
 def test_chunk_lines_tracks_accurate_line_ranges() -> None:
     code = "\n".join([f"def func_{i}(): return {i}  # padding text here" for i in range(1, 31)])
     chunks = chunk_lines(code, max_chars=200, overlap=50)

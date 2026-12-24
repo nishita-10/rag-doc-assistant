@@ -19,6 +19,23 @@ class Chunk:
     text: str
 
 
+def _split_for_budget(text: str, budget: int) -> tuple[str, str]:
+    """Split text within budget, preferring a whitespace boundary when available."""
+    split_at = max(
+        text.rfind(" ", 0, budget + 1),
+        text.rfind("\n", 0, budget + 1),
+        text.rfind("\t", 0, budget + 1),
+    )
+    if split_at <= 0:
+        split_at = budget
+    head = text[:split_at].rstrip()
+    rest = text[split_at:].lstrip()
+    if not head:
+        head = text[:budget]
+        rest = text[budget:].lstrip()
+    return head, rest
+
+
 def chunk_text(text: str, max_chars: int = 800, overlap: int = 150) -> list[str]:
     """Split prose (such as a single PDF page) into overlapping chunks."""
     if max_chars <= 0:
@@ -33,30 +50,30 @@ def chunk_text(text: str, max_chars: int = 800, overlap: int = 150) -> list[str]
         return [cleaned]
 
     raw_paragraphs = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
-    units: list[str] = []
+    units: list[tuple[str, bool]] = []
     step = max_chars - overlap
 
     # Break apart oversized paragraphs (common when PDFs lack blank lines)
     for para in raw_paragraphs:
         if len(para) <= max_chars:
-            units.append(para)
+            units.append((para, False))
             continue
 
         lines = [ln.strip() for ln in para.split("\n") if ln.strip()]
         if len(lines) > 1 and all(len(ln) <= max_chars for ln in lines):
-            units.extend(lines)
+            units.extend((ln, False) for ln in lines)
         else:
             for start in range(0, len(para), step):
                 piece = para[start : start + max_chars].strip()
                 if piece:
-                    units.append(piece)
+                    units.append((piece, start > 0))
                 if start + max_chars >= len(para):
                     break
 
     chunks: list[str] = []
     current = ""
 
-    for unit in units:
+    for unit, pre_overlapped in units:
         if not current:
             current = unit
             continue
@@ -64,14 +81,32 @@ def chunk_text(text: str, max_chars: int = 800, overlap: int = 150) -> list[str]
         candidate = f"{current}\n\n{unit}"
         if len(candidate) <= max_chars:
             current = candidate
-        else:
-            chunks.append(current)
-            available = max_chars - len(unit) - 1
-            if overlap > 0 and available > 0:
-                tail = current[-min(overlap, available) :].lstrip()
-                current = f"{tail}\n{unit}" if tail else unit
+            continue
+
+        chunks.append(current)
+        if overlap == 0 or pre_overlapped:
+            current = unit
+            continue
+
+        remaining = unit
+        while remaining:
+            tail = current[-overlap:].lstrip()
+            if tail:
+                budget = max_chars - len(tail) - 1
+                if budget <= 0:
+                    tail = tail[-(max_chars - 2) :].lstrip()
+                    budget = max_chars - (len(tail) + 1 if tail else 0)
             else:
-                current = unit
+                budget = max_chars
+
+            combined = f"{tail}\n{remaining}" if tail else remaining
+            if len(combined) <= max_chars:
+                current = combined
+                break
+
+            head, remaining = _split_for_budget(remaining, budget)
+            current = f"{tail}\n{head}" if tail else head
+            chunks.append(current)
 
     if current:
         chunks.append(current)

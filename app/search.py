@@ -18,20 +18,6 @@ class SearchResult:
     text: str
 
 
-def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
-    """L2-normalize each row of a 2D matrix without mutating input or creating NaNs."""
-    arr = np.asarray(matrix, dtype=np.float32)
-    if arr.ndim != 2:
-        raise ValueError(f"Expected 2D vector matrix, got shape {arr.shape}")
-    norms = np.linalg.norm(arr, axis=1, keepdims=True)
-    return np.divide(
-        arr,
-        norms,
-        out=np.zeros_like(arr, dtype=np.float32),
-        where=norms > 0.0,
-    )
-
-
 def _normalize_vector(vector: np.ndarray) -> np.ndarray:
     """L2-normalize a 1D vector without mutating input or creating NaNs."""
     arr = np.asarray(vector, dtype=np.float32)
@@ -63,9 +49,8 @@ def retrieve(
         query_vec = raw_query
 
     norm_query = _normalize_vector(query_vec)
-    norm_vectors = _normalize_rows(store.vectors)
 
-    scores = np.clip(norm_vectors @ norm_query, -1.0, 1.0)
+    scores = np.clip(store.vectors @ norm_query, -1.0, 1.0)
     ranked_indices = np.argsort(-scores, kind="stable")
 
     results: list[SearchResult] = []

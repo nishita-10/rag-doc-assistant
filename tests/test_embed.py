@@ -94,3 +94,33 @@ def test_load_raises_on_alignment_mismatch(tmp_path: Path) -> None:
     broken = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
     with pytest.raises(ValueError, match="Alignment mismatch"):
         broken.load()
+
+
+def test_upsert_and_load_normalize_vectors_once(tmp_path: Path) -> None:
+    raw = np.array([[10.0, 20.0, 30.0], [0.0, 0.0, 0.0]], dtype=np.float32)
+    raw_snapshot = raw.copy()
+
+    class UnnormalizedEmbedder:
+        def encode(self, texts: list[str]) -> np.ndarray:
+            return raw
+
+    store = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
+    chunks = [
+        Chunk(doc="doc.md", locator="lines 1-1", index=0, text="scaled"),
+        Chunk(doc="doc.md", locator="lines 2-2", index=1, text="zero"),
+    ]
+    store.upsert_document("doc.md", chunks, UnnormalizedEmbedder())
+
+    assert np.array_equal(raw, raw_snapshot)
+    assert np.isclose(np.linalg.norm(store.vectors[0]), 1.0, atol=1e-5)
+    assert np.all(store.vectors[1] == 0.0)
+    assert not np.isnan(store.vectors).any()
+
+    # Even if an unnormalized file exists on disk, load() must normalize it
+    np.save(tmp_path / "vectors.npy", raw)
+    reloaded = VectorStore(tmp_path / "chunks.jsonl", tmp_path / "vectors.npy")
+    reloaded.load()
+
+    assert np.isclose(np.linalg.norm(reloaded.vectors[0]), 1.0, atol=1e-5)
+    assert np.all(reloaded.vectors[1] == 0.0)
+    assert not np.isnan(reloaded.vectors).any()
