@@ -6,3 +6,4 @@ httpx
 pypdf
 numpy
 sentence-transformers
+python-multipart
