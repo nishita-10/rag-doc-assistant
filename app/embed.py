@@ -40,6 +40,7 @@ class SentenceTransformerEmbedder:
         self.model_name = model_name
         self._model = SentenceTransformer(model_name)
         self.dim = self._model.get_embedding_dimension() or EMBEDDING_DIM
+        self.encode(["warmup"])
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:

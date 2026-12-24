@@ -124,11 +124,11 @@ Measured on Apple Silicon (CPU, `all-MiniLM-L6-v2`, `k=3`, `min_score=0.30`):
 
 | Metric | Measured | Notes |
 | --- | --- | --- |
-| Hit@3 (12 answerable) | **91.7% (11/12)** | 6 at rank 1, 5 at rank 2, 1 miss |
-| MRR (12 answerable) | **0.71** | Mean Reciprocal Rank across answerable set |
+| Hit@3 (12 answerable) | **91.7% (11/12)** | 7 at rank 1, 4 at rank 2, 1 miss |
+| MRR (12 answerable) | **0.75** | Mean Reciprocal Rank across answerable set |
 | Refusal Accuracy (3 unanswerable) | **100% (3/3)** | All out-of-scope queries rejected below `min_score` |
-| Retrieval Latency p50 | **3.83 ms** | Steady-state queries run in ~3–5 ms |
-| Retrieval Latency p95 | **109.97 ms** | Includes initial cold-query warmup |
+| Retrieval Latency p50 | **2.95 ms** | Queries run in ~2.7–3.7 ms |
+| Retrieval Latency p95 | **3.40 ms** | Model warmed up in `SentenceTransformerEmbedder.__init__` |
 
 *Observed failure mode:* The single miss (Q7, asking which file extensions are supported by the ingester) queries a short Python constant (`SUPPORTED_EXTENSIONS`) in `app/ingest.py`. Dense semantic embeddings under-weight exact identifier matches—directly motivating hybrid BM25 + dense retrieval below.
 
