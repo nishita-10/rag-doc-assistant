@@ -1,0 +1,92 @@
+[
+  {
+    "question": "How does overlapping chunking avoid breaking definitions across chunk boundaries?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["sliding tail of", "800 characters per chunk"],
+    "answerable": true
+  },
+  {
+    "question": "Why does line-aware chunking work well for source code and Markdown?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["one-indexed line range locators", "lines 1-42"],
+    "answerable": true
+  },
+  {
+    "question": "What does cosine similarity reduce to when vectors are L2-normalized?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["plain dot product", "matrix-vector multiplication"],
+    "answerable": true
+  },
+  {
+    "question": "How should defensive normalization handle zero-norm vectors?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["returning zeros", "introducing `NaN` scores"],
+    "answerable": true
+  },
+  {
+    "question": "Why is a minimum cosine similarity threshold needed before generation?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["filters out low-confidence matches", "deterministic refusal"],
+    "answerable": true
+  },
+  {
+    "question": "What happens when server-side citation verification detects an out-of-range citation marker?",
+    "expected_doc": "eval/sample_docs/academic_rag_notes.md",
+    "expected_substrings": ["flags `grounded = false`", "invalid out-of-range indices"],
+    "answerable": true
+  },
+  {
+    "question": "Which file extensions are supported by the document ingestion pipeline?",
+    "expected_doc": "app/ingest.py",
+    "expected_substrings": ["SUPPORTED_EXTENSIONS = {\".pdf\", \".py\", \".md\", \".txt\"}"],
+    "answerable": true
+  },
+  {
+    "question": "What exception message is raised if chunk_text receives invalid overlap settings?",
+    "expected_doc": "app/ingest.py",
+    "expected_substrings": ["overlap must be >= 0 and < max_chars"],
+    "answerable": true
+  },
+  {
+    "question": "How does VectorStore detect when chunks.jsonl and vectors.npy are out of sync on load?",
+    "expected_doc": "app/embed.py",
+    "expected_substrings": ["Alignment mismatch", "_validate_alignment"],
+    "answerable": true
+  },
+  {
+    "question": "How does retrieve() break ties deterministically when two chunks have identical similarity scores?",
+    "expected_doc": "app/search.py",
+    "expected_substrings": ["np.argsort(-scores, kind=\"stable\")"],
+    "answerable": true
+  },
+  {
+    "question": "Which environment variables select and configure the Answerer implementation?",
+    "expected_doc": "app/answerer.py",
+    "expected_substrings": ["ANSWERER_MODE", "OLLAMA_MODEL"],
+    "answerable": true
+  },
+  {
+    "question": "What HTTP status code does POST /ask return when the answerer raises RuntimeError?",
+    "expected_doc": "app/main.py",
+    "expected_substrings": ["status_code=503"],
+    "answerable": true
+  },
+  {
+    "question": "How do I make homemade sourdough bread with a crisp crust?",
+    "expected_doc": null,
+    "expected_substrings": [],
+    "answerable": false
+  },
+  {
+    "question": "Who won the FIFA World Cup final in 1998 and what was the score?",
+    "expected_doc": null,
+    "expected_substrings": [],
+    "answerable": false
+  },
+  {
+    "question": "What will the weather and humidity be in Tokyo tomorrow afternoon?",
+    "expected_doc": null,
+    "expected_substrings": [],
+    "answerable": false
+  }
+]

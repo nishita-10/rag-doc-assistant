@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+pypdf
+numpy
+python-multipart
+pytest
+httpx
+httpx2
